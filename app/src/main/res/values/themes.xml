@@ -1,0 +1,22 @@
+<resources>
+
+    <style name="Theme.ByteMonitor" parent="Theme.Material3Expressive.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+
+    <!-- Light Mode Splash Screen Theme -->
+    <style name="Theme.App.Starting" parent="Theme.SplashScreen">
+        <!-- Background matches ByteMonitor BackgroundLight (#FDFBFF) -->
+        <item name="windowSplashScreenBackground">#FDFBFF</item>
+        <!-- ByteMonitor custom vector brand icon -->
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <!-- Post splash theme -->
+        <item name="postSplashScreenTheme">@style/Theme.ByteMonitor</item>
+    </style>
+</resources>

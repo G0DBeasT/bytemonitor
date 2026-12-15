@@ -1,0 +1,33 @@
+name: Bug Report
+description: Report a crash, incorrect usage reading, or UI bug in ByteMonitor
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Clear steps to trigger the issue.
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: App Version
+      placeholder: "v0.0.1 (1)"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android Version
+      placeholder: "Pixel 8, Android 15 (SDK 35)"
+    validations:
+      required: true
