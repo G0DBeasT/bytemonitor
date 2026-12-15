@@ -1,0 +1,4 @@
+• Added curvy wave horizontal release timeline and Morphe-style New & Fixes tables
+• Added floating top update popup banner and dedicated Release History row in Settings
+• Fixed skipped-update
+    SemVer sorting, HTTP 404 handling, and Full Changelog boilerplate stripping

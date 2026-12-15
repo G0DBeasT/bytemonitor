@@ -1,5 +1,6 @@
 package com.godbeast.datamonitor.utils
 
+import com.godbeast.datamonitor.data.update.AppReleaseInfo
 import com.godbeast.datamonitor.data.update.AppUpdateHelper
 import com.godbeast.datamonitor.data.update.ChangelogCategory
 import com.godbeast.datamonitor.data.update.ReleaseChangelogParser
@@ -121,5 +122,67 @@ class AppUpdateHelperTest {
         assertEquals("2 days ago", ReleaseChangelogParser.formatRelativeDate(instantFor(today.minusDays(2)), zone, today))
         assertEquals("10 days ago", ReleaseChangelogParser.formatRelativeDate(instantFor(today.minusDays(10)), zone, today))
         assertEquals("16-Nov-2026", ReleaseChangelogParser.formatRelativeDate(instantFor(LocalDate.of(2026, 11, 16)), zone, today))
+    }
+
+    @Test
+    fun testWhatChangedConventionalBulletsSplitIntoNewAndFixes() {
+        val markdown = """
+            ## What's Changed
+            * feat(ui): Add curvy wave release timeline by @G0DBeasT in https://github.com/G0DBeasT/bytemonitor/pull/12
+            * fix(update): Always target highest SemVer release by @G0DBeasT in https://github.com/G0DBeasT/bytemonitor/pull/13
+
+            **Full Changelog**: https://github.com/G0DBeasT/bytemonitor/compare/v1.0.0...v1.1.0
+        """.trimIndent()
+
+        val sections = ReleaseChangelogParser.parseSections(markdown)
+        assertEquals(2, sections.size)
+        assertEquals(ChangelogCategory.NEW, sections[0].category)
+        assertEquals(ChangelogCategory.FIXES, sections[1].category)
+        assertTrue(sections[0].items.first().contains("#12"))
+        assertTrue(sections[1].items.first().contains("#13"))
+        assertFalse(sections.any { s -> s.items.any { it.contains("Full Changelog") } })
+    }
+
+    @Test
+    fun testFullChangelogOnlyProducesEmptySections() {
+        val markdown = """
+            **Full Changelog**:
+            https://github.com/G0DBeasT/bytemonitor/commits/v0.0.1
+        """.trimIndent()
+
+        val sections = ReleaseChangelogParser.parseSections(markdown)
+        assertTrue(sections.isEmpty())
+    }
+
+    @Test
+    fun testSkippedUpdatesCompareAndSortAgainstLatest() {
+        assertTrue(AppUpdateHelper.compareVersions("2.8.0", "2.4.0") > 0)
+        assertTrue(AppUpdateHelper.isNewerVersion("1.0.0", "2.8.0"))
+
+        fun release(tag: String, epoch: Long) = AppReleaseInfo(
+            tagName = tag,
+            versionClean = tag.removePrefix("v"),
+            publishedDate = "",
+            relativeDate = "",
+            publishedEpochMillis = epoch,
+            isPreRelease = false,
+            htmlUrl = "",
+            apkDownloadUrl = null,
+            apkFileName = null,
+            apkSizeBytes = 0L,
+            sections = emptyList(),
+            featureCount = 0,
+            fixCount = 0,
+            optimizationCount = 0,
+        )
+
+        val sorted = AppUpdateHelper.sortReleasesNewestFirst(
+            listOf(
+                release("v0.0.1", 100L),
+                release("v0.0.3", 200L),
+                release("v0.0.2", 300L),
+            ),
+        )
+        assertEquals(listOf("v0.0.3", "v0.0.2", "v0.0.1"), sorted.map { it.tagName })
     }
 }
