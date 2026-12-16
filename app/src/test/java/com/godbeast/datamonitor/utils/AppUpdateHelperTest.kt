@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -41,6 +42,58 @@ class AppUpdateHelperTest {
 
         // Stable should not downgrade to pre-release of same base
         assertFalse(AppUpdateHelper.isNewerVersion("2.6.0", "2.6.0-dev.5"))
+        assertEquals(0, AppUpdateHelper.compareVersions("v2.6.0+build.1", "2.6.0+build.2"))
+        assertTrue(AppUpdateHelper.isNewerVersion("2.6.0-10", "2.6.0-2a"))
+    }
+
+    @Test
+    fun latestStableReleasePrefersReleaseApkAndIgnoresPublishOrder() {
+        val latest = ReleaseChangelogParser.parseLatestRelease(
+            """
+            [
+              {"tag_name":"v3.0.0","draft":true},
+              {"tag_name":"v2.0.0","prerelease":true},
+              {"tag_name":"v2.0.0-rc.1"},
+              {"tag_name":"v1.9.0","published_at":"2026-12-01T12:00:00Z"},
+              {"tag_name":"V1.10.0","published_at":"2026-11-01T12:00:00Z",
+               "body":"## Fixes\n- Fixed stale notifications",
+               "assets":[
+                 {"name":"app.aab","browser_download_url":"bundle"},
+                 {"name":"ByteMonitor-Debug.apk","browser_download_url":"debug"},
+                 {"name":"ByteMonitor-release-unsigned.apk","browser_download_url":"unsigned"},
+                 {"name":"ByteMonitor-release.apk","browser_download_url":"release","size":1234}
+               ]},
+              {"tag_name":"v1.8.0","body":null}
+            ]
+            """.trimIndent(),
+        )!!
+        assertEquals("1.10.0", latest.versionClean)
+        assertEquals("ByteMonitor-release.apk", latest.apkFileName)
+        assertEquals("release", latest.apkDownloadUrl)
+        assertEquals(1234L, latest.apkSizeBytes)
+        assertEquals(ChangelogCategory.FIXES, latest.sections.single().category)
+        assertFalse(AppUpdateHelper.isNewerVersion("1.10.0", latest.tagName))
+    }
+
+    @Test
+    fun emptyOrUnpublishedReleasesDoNotProduceAnUpdate() {
+        assertNull(ReleaseChangelogParser.parseLatestRelease("[]"))
+        assertNull(ReleaseChangelogParser.parseLatestRelease(
+            """[{"tag_name":"v2","draft":true},{"tag_name":"v1","prerelease":true},{"tag_name":"nightly"}]""",
+        ))
+    }
+
+    @Test
+    fun latestReleaseNeverBorrowsAnApkFromAnotherVersion() {
+        val release = ReleaseChangelogParser.parseLatestRelease(
+            """[
+                {"tag_name":"v0.0.1","assets":[{"name":"old.apk","browser_download_url":"old"}]},
+                {"tag_name":"v0.0.3","assets":[]}
+            ]""",
+        )!!
+        assertEquals("v0.0.3", release.tagName)
+        assertNull(release.apkDownloadUrl)
+        assertTrue(release.sections.isEmpty())
     }
 
     @Test
@@ -128,7 +181,7 @@ class AppUpdateHelperTest {
     fun testWhatChangedConventionalBulletsSplitIntoNewAndFixes() {
         val markdown = """
             ## What's Changed
-            * feat(ui): Add curvy wave release timeline by @G0DBeasT in https://github.com/G0DBeasT/bytemonitor/pull/12
+            * feat(ui): Add a download progress ring by @G0DBeasT in https://github.com/G0DBeasT/bytemonitor/pull/12
             * fix(update): Always target highest SemVer release by @G0DBeasT in https://github.com/G0DBeasT/bytemonitor/pull/13
 
             **Full Changelog**: https://github.com/G0DBeasT/bytemonitor/compare/v1.0.0...v1.1.0
@@ -161,19 +214,11 @@ class AppUpdateHelperTest {
 
         fun release(tag: String, epoch: Long) = AppReleaseInfo(
             tagName = tag,
-            versionClean = tag.removePrefix("v"),
-            publishedDate = "",
-            relativeDate = "",
             publishedEpochMillis = epoch,
-            isPreRelease = false,
-            htmlUrl = "",
             apkDownloadUrl = null,
             apkFileName = null,
             apkSizeBytes = 0L,
             sections = emptyList(),
-            featureCount = 0,
-            fixCount = 0,
-            optimizationCount = 0,
         )
 
         val sorted = AppUpdateHelper.sortReleasesNewestFirst(

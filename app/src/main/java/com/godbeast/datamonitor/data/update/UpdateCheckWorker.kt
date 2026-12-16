@@ -11,6 +11,7 @@ import androidx.work.WorkerParameters
 import com.godbeast.datamonitor.BuildConfig
 import com.godbeast.datamonitor.data.UserPreferencesRepository
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 class UpdateCheckWorker(
@@ -32,18 +33,18 @@ class UpdateCheckWorker(
         val lastNotifiedTag = runCatching { repo.lastNotifiedUpdateTag.first() }.getOrDefault("")
 
         return try {
-            val allReleases = ReleaseChangelogParser.fetchAllReleases(applicationContext, forceRefresh = true)
-            val eligible = AppUpdateHelper.sortReleasesNewestFirst(allReleases.filterNot { it.isPreRelease })
-            val latest = eligible.firstOrNull() ?: return Result.success()
-
+            val latest = ReleaseChangelogParser.fetchLatestRelease(applicationContext, forceRefresh = true)
             repo.setLastUpdateCheckTime(System.currentTimeMillis())
 
-            val isNewer = AppUpdateHelper.isNewerVersion(BuildConfig.VERSION_NAME, latest.versionClean)
-            if (isNewer && latest.tagName != ignoredTag && latest.tagName != lastNotifiedTag) {
+            if (latest == null || !AppUpdateHelper.isNewerVersion(BuildConfig.VERSION_NAME, latest.versionClean)) {
+                UpdateNotificationHelper.cancel(applicationContext)
+            } else if (latest.tagName != ignoredTag && latest.tagName != lastNotifiedTag) {
                 UpdateNotificationHelper.showUpdateAvailableNotification(applicationContext, latest)
                 repo.setLastNotifiedUpdateTag(latest.tagName)
             }
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             Result.retry()
         }

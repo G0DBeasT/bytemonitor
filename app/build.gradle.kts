@@ -7,8 +7,25 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-val appVersionName = "0.0.1"
+fun computeVersionCodeFromSemVer(versionName: String): Int {
+    val parts = versionName.trim().removePrefix("v").removePrefix("V")
+        .substringBefore('+').substringBefore('-').split('.')
+    require(parts.size in 1..3) { "Invalid version name: $versionName" }
+    val major = parts[0].toInt()
+    val minor = parts.getOrNull(1)?.toInt() ?: 0
+    val patch = parts.getOrNull(2)?.toInt() ?: 0
+    require(major >= 0 && minor in 0..999 && patch in 0..999) {
+        "Version components don't fit the version code: $versionName"
+    }
+    return Math.toIntExact(major * 1_000_000L + minor * 1_000L + patch).coerceAtLeast(1)
+}
 
+val appVersionName = providers.gradleProperty("appVersionName")
+    .orElse(providers.environmentVariable("APP_VERSION_NAME"))
+    .getOrElse("0.0.21").trim().removePrefix("v").removePrefix("V")
+val appVersionCode = providers.gradleProperty("appVersionCode")
+    .orElse(providers.environmentVariable("APP_VERSION_CODE"))
+    .orNull?.toInt()?.coerceAtLeast(1) ?: computeVersionCodeFromSemVer(appVersionName)
 
 base {
     archivesName.set("ByteMonitor-v$appVersionName")
@@ -22,7 +39,7 @@ android {
         applicationId = "io.github.g0dbeast.bytemonitor"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
+        versionCode = appVersionCode
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

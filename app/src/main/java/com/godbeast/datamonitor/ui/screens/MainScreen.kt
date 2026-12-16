@@ -111,7 +111,11 @@ fun MainScreen(
         }
     }
 
-    val updateUiState by updateViewModel.uiState.collectAsState()
+    // Only the update overlay needs to recompose for individual download progress events.
+    val updateState = updateViewModel.uiState.collectAsState()
+    val isUpdateScreenOpen by remember(updateState) { derivedStateOf { updateState.value.isUpdateScreenOpen } }
+    val popupVisible by remember(updateState) { derivedStateOf { updateState.value.showTopUpdatePopup } }
+    val latestTag by remember(updateState) { derivedStateOf { updateState.value.latestRelease?.tagName } }
     var widgetsOpen by remember { mutableStateOf(initialDestination == Destination.Widgets) }
     var networkInfoOpen by remember { mutableStateOf(false) }
     var cellInfoOpen by remember { mutableStateOf(false) }
@@ -119,7 +123,7 @@ fun MainScreen(
     var historyRefreshToken by remember { mutableIntStateOf(0) }
     var selectedAppForDetail by remember { mutableStateOf<AppUsageInfo?>(null) }
     val isDetailOpen = selectedAppForDetail != null
-    val hasOpenOverlay = widgetsOpen || networkInfoOpen || cellInfoOpen || backupSettingsOpen || isDetailOpen || updateUiState.isUpdateScreenOpen
+    val hasOpenOverlay = widgetsOpen || networkInfoOpen || cellInfoOpen || backupSettingsOpen || isDetailOpen || isUpdateScreenOpen
     var isGraphPanning by remember { mutableStateOf(false) }
 
     LaunchedEffect(homeTabRequestToken) {
@@ -252,9 +256,6 @@ fun MainScreen(
                                     },
                                     onGraphPanStateChanged = { isGraphPanning = it },
                                     isHomeVisible = isHomeVisible,
-                                    showUpdateBanner = updateUiState.showHomeBanner,
-                                    latestUpdateVersion = updateUiState.latestRelease?.versionClean,
-                                    onOpenUpdateScreen = { updateViewModel.openUpdateScreen() },
                                     scrollToTopEvents = homeScrollToTop,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -270,7 +271,6 @@ fun MainScreen(
                                     onOpenCellInfo = { cellInfoOpen = true },
                                     onOpenBackupSettings = { backupSettingsOpen = true },
                                     onCheckForUpdates = onCheckForUpdates,
-                                    onOpenReleaseHistory = { updateViewModel.openReleaseHistory() },
                                     historyRefreshToken = historyRefreshToken,
                                     scrollToTopEvents = settingsScrollToTop,
                                     modifier = Modifier.fillMaxSize()
@@ -377,18 +377,16 @@ fun MainScreen(
             }
         }
 
-        // Morphe-style Top Update Popup Banner (drops from top whenever an update is detected)
         TopUpdatePopupBanner(
-            visible = updateUiState.showTopUpdatePopup && !updateUiState.isUpdateScreenOpen,
-            latestTag = updateUiState.latestRelease?.tagName,
+            visible = popupVisible && !isUpdateScreenOpen,
+            latestTag = latestTag,
             onClick = { updateViewModel.openUpdateScreen() },
             onDismiss = { updateViewModel.dismissTopUpdatePopup() },
             modifier = Modifier.align(Alignment.TopCenter),
         )
 
-        // Fullscreen Morphe-style Update & Changelog Page Overlay
         AnimatedVisibility(
-            visible = updateUiState.isUpdateScreenOpen,
+            visible = isUpdateScreenOpen,
             enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(350, easing = EaseOutCubic)) + fadeIn(tween(250)),
             exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300, easing = EaseOutCubic)) + fadeOut(tween(200))
         ) {

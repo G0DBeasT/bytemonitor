@@ -22,7 +22,10 @@ import com.godbeast.datamonitor.data.UserPreferencesRepository
 import com.godbeast.datamonitor.data.history.AppUsageArchive
 import com.godbeast.datamonitor.data.history.ArchiveBackup
 import com.godbeast.datamonitor.data.history.UsageArchive
+import com.godbeast.datamonitor.data.update.ApkDownloader
+import com.godbeast.datamonitor.data.update.ReleaseChangelogParser
 import com.godbeast.datamonitor.data.update.UpdateCheckScheduler
+import com.godbeast.datamonitor.data.update.UpdateNotificationHelper
 import com.godbeast.datamonitor.utils.NotificationCleanup
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +47,11 @@ class BootReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+                    UpdateNotificationHelper.cancel(appContext)
+                    ReleaseChangelogParser.clearCache(appContext)
+                    ApkDownloader.clearCache(appContext)
+                }
                 val repo = UserPreferencesRepository(appContext)
                 val autoCheck = runCatching { repo.checkUpdatesAutomatically.first() }.getOrDefault(true)
                 val notifEnabled = runCatching { repo.updateNotificationsEnabled.first() }.getOrDefault(true)

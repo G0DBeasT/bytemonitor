@@ -32,7 +32,6 @@ import com.godbeast.datamonitor.domain.chart.ChartRange
 import com.godbeast.datamonitor.domain.chart.ChartType
 import com.godbeast.datamonitor.ui.components.AppIcons
 import com.godbeast.datamonitor.ui.components.AppUsageSkeletonShimmer
-import com.godbeast.datamonitor.ui.components.HomeUpdateBanner
 import com.godbeast.datamonitor.ui.components.charts.ChartNetworkSelector
 import com.godbeast.datamonitor.ui.components.charts.ChartPeriodTitle
 import com.godbeast.datamonitor.ui.components.charts.ChartRangeSelector
@@ -67,9 +66,6 @@ fun HomeScreen(
     onAppClick: (AppUsageInfo) -> Unit = {},
     onGraphPanStateChanged: (Boolean) -> Unit = {},
     isHomeVisible: Boolean = true,
-    showUpdateBanner: Boolean = false,
-    latestUpdateVersion: String? = null,
-    onOpenUpdateScreen: () -> Unit = {},
     scrollToTopEvents: Flow<Unit> = emptyFlow(),
 ) {
     val selectedChartType by viewModel.selectedChartType
@@ -268,12 +264,6 @@ fun HomeScreen(
                             onSelect = { type -> viewModel.updateChartType(type) }
                         )
                     }
-
-                    HomeUpdateBanner(
-                        visible = showUpdateBanner,
-                        latestVersion = latestUpdateVersion,
-                        onClick = onOpenUpdateScreen,
-                    )
 
                     // 2. Compact Month / Cycle Selector Row with reduced vertical padding
                     Row(

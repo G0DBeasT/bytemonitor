@@ -1,0 +1,3 @@
+• Derive APK version name and version code directly from release tags and verify metadata in CI
+• Streamline the in-app update screen with a wavy progress ring and an auto-dismissing top popup
+• Validate downloaded APK size, package, and version before install and clear stale update caches

@@ -27,21 +27,24 @@ sealed interface DownloadEvent {
 
 object ApkDownloader {
 
+    fun clearCache(context: Context) {
+        File(context.cacheDir, "updates").deleteRecursively()
+    }
+
     fun download(
         context: Context,
         downloadUrl: String,
         fileName: String,
         expectedSizeBytes: Long,
     ): Flow<DownloadEvent> = flow {
+        clearCache(context)
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-        // Clean stale APKs before downloading a new one
-        updatesDir.listFiles()?.forEach { it.delete() }
 
         val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val partFile = File(updatesDir, "$safeName.part")
         val finalFile = File(updatesDir, safeName)
 
         val conn = openFollowingRedirects(downloadUrl)
+        val partFile = File.createTempFile("apk-", ".part", updatesDir)
         try {
             val code = conn.responseCode
             if (code !in 200..299) {
@@ -74,7 +77,12 @@ object ApkDownloader {
                 }
             }
 
-            if (finalFile.exists()) finalFile.delete()
+            currentCoroutineContext().ensureActive()
+            val size = partFile.length()
+            if (size <= 0L) throw IOException("Downloaded APK is empty")
+            if ((totalBytes > 0L && size != totalBytes) || (expectedSizeBytes > 0L && size != expectedSizeBytes)) {
+                throw IOException("Downloaded APK size does not match the release")
+            }
             if (!partFile.renameTo(finalFile)) {
                 throw IOException("Failed to finalize downloaded APK")
             }
