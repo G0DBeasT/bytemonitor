@@ -4,12 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,7 +11,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,17 +59,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -97,14 +82,11 @@ import com.godbeast.datamonitor.data.update.ApkInstaller
 import com.godbeast.datamonitor.data.update.AppReleaseInfo
 import com.godbeast.datamonitor.data.update.ChangelogCategory
 import com.godbeast.datamonitor.data.update.ChangelogSection
+import com.godbeast.datamonitor.ui.components.WavyDownloadProgressView
 import com.godbeast.datamonitor.ui.viewmodels.UpdatePhase
 import com.godbeast.datamonitor.ui.viewmodels.UpdateUiState
 import com.godbeast.datamonitor.ui.viewmodels.UpdateViewModel
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.ceil
-import kotlin.math.cos
-import kotlin.math.sin
 
 private val FeatureBlue = Color(0xFF4C8DFF)
 private val FixAmber = Color(0xFFE0A030)
@@ -148,7 +130,9 @@ fun UpdateScreen(
         }.getOrNull()
     }
 
-    val headerTitle = when (uiState.phase) {
+    // The download stays visible at 100% while Android asks for install permission.
+    val phase = if (uiState.needsInstallPermissionPrompt) UpdatePhase.Installing else uiState.phase
+    val headerTitle = when (phase) {
         is UpdatePhase.Downloading -> stringResource(R.string.update_screen_title_downloading)
         UpdatePhase.Installing -> stringResource(R.string.update_screen_title_installing)
         else -> stringResource(R.string.update_screen_title_available)
@@ -205,34 +189,40 @@ fun UpdateScreen(
 
             AnimatedContent(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                targetState = uiState.phase,
-                // Keep the same ring and phase animation alive across progress updates.
-                contentKey = { it::class },
+                targetState = phase,
+                // Keep one animation running through all progress events and the handoff to Android.
+                contentKey = {
+                    when (it) {
+                        is UpdatePhase.Downloading, UpdatePhase.Installing -> UpdatePhase.Downloading::class
+                        else -> it::class
+                    }
+                },
                 transitionSpec = {
                     (fadeIn(tween(240)) + scaleIn(initialScale = 0.96f)) togetherWith
                         (fadeOut(tween(180)) + scaleOut(targetScale = 0.98f))
                 },
                 label = "UpdatePhaseContent",
-            ) { phase ->
-                when (phase) {
-                    is UpdatePhase.Downloading -> WavyDownloadProgressView(
-                        bytesDownloaded = phase.progress.bytesDownloaded,
-                        totalBytes = phase.progress.totalBytes,
-                        progress = phase.progress.fraction,
-                        statusCaption = stringResource(R.string.update_status_downloading_apk),
-                    )
-                    UpdatePhase.Installing -> WavyDownloadProgressView(
-                        bytesDownloaded = latest.apkSizeBytes,
-                        totalBytes = latest.apkSizeBytes,
-                        progress = 1f,
-                        statusCaption = stringResource(R.string.update_status_confirm_install),
-                    )
+            ) { current ->
+                when (current) {
+                    is UpdatePhase.Downloading, UpdatePhase.Installing -> {
+                        val download = (current as? UpdatePhase.Downloading)?.progress
+                        val status = when {
+                            uiState.needsInstallPermissionPrompt -> R.string.update_perm_install_title
+                            download == null -> R.string.update_status_confirm_install
+                            download.bytesDownloaded == 0L -> R.string.update_status_connecting
+                            else -> R.string.update_status_downloading_apk
+                        }
+                        WavyDownloadProgressView(
+                            progress = download,
+                            status = stringResource(status),
+                        )
+                    }
                     is UpdatePhase.Error -> Box(
                         modifier = Modifier.fillMaxSize().padding(28.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = phase.message,
+                            text = current.message,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center,
@@ -274,7 +264,7 @@ private fun UpdateActions(state: UpdateUiState, viewModel: UpdateViewModel, onCl
     val downloading = state.phase is UpdatePhase.Downloading
     val readyToInstall = state.phase == UpdatePhase.Overview && state.downloadedApk != null
     val action = when {
-        downloading || state.phase == UpdatePhase.Installing -> null
+        downloading || state.phase == UpdatePhase.Installing || state.needsInstallPermissionPrompt -> null
         state.phase is UpdatePhase.Error -> R.string.update_btn_retry
         readyToInstall -> R.string.update_btn_install
         state.latestRelease?.apkDownloadUrl != null -> R.string.update_btn_download
@@ -378,130 +368,6 @@ private fun LatestUpdateOverview(
             )
         }
         release.sections.forEach { ChangelogCategoryCard(it) }
-    }
-}
-
-@Composable
-private fun WavyDownloadProgressView(
-    bytesDownloaded: Long,
-    totalBytes: Long,
-    progress: Float,
-    statusCaption: String,
-) {
-    val indeterminate = progress.isNaN()
-    val fraction = if (indeterminate) 0.3f else progress.coerceIn(0f, 1f)
-    val animatedProgress by animateFloatAsState(
-        targetValue = fraction,
-        animationSpec = tween(120, easing = LinearEasing),
-        label = "DownloadProgress",
-    )
-    val transition = rememberInfiniteTransition(label = "DownloadRing")
-    val wavePhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(1150, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "WavePhase",
-    )
-    val rotation = if (indeterminate) {
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing)),
-            label = "IndeterminateRotation",
-        )
-    } else null
-    val activeColor = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.24f)
-    val wavePath = remember { Path() }
-    val density = LocalDensity.current
-    val activeStroke = remember(density) {
-        Stroke(with(density) { 6.2.dp.toPx() }, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    }
-    val trackStroke = remember(density) {
-        Stroke(with(density) { 5.dp.toPx() }, cap = StrokeCap.Round)
-    }
-
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            val semantics = if (indeterminate) Modifier.progressSemantics() else Modifier.progressSemantics(fraction)
-            Canvas(modifier = Modifier.size(196.dp).then(semantics)) {
-                val amplitude = 4.6.dp.toPx()
-                val radius = size.minDimension / 2f - amplitude - activeStroke.width / 2f - 2.dp.toPx()
-                val p = animatedProgress.coerceIn(0f, 1f)
-                val start = -90f + (rotation?.value ?: 0f)
-                val sweep = p * 360f
-                val gap = if (sweep > 0f) 10f else 0f
-                val remaining = 360f - sweep - 2 * gap
-                if (remaining > 0f) {
-                    drawArc(
-                        color = trackColor,
-                        startAngle = start + sweep + gap,
-                        sweepAngle = remaining,
-                        useCenter = false,
-                        topLeft = Offset(center.x - radius, center.y - radius),
-                        size = Size(radius * 2, radius * 2),
-                        style = trackStroke,
-                    )
-                }
-                if (sweep <= 0f) return@Canvas
-
-                // Fade the wave over the first/last 5% and ease each rounded tip onto the base circle.
-                val edge = (minOf(p, 1 - p) / 0.05f).coerceAtMost(1f)
-                val height = amplitude * edge * edge * (3f - 2f * edge)
-                val phase = wavePhase
-                val waveCount = 24
-                val steps = ceil(p * waveCount * 20).toInt().coerceAtLeast(1)
-                wavePath.rewind()
-                for (i in 0..steps) {
-                    val angle = sweep * i / steps
-                    val radians = (start + angle) * (PI / 180)
-                    val tip = (minOf(angle, sweep - angle) / 7.5f).coerceIn(0f, 1f)
-                    val wave = sin(waveCount * angle * PI / 180 - phase).toFloat()
-                    val r = radius + height * tip * tip * (3f - 2f * tip) * wave
-                    val x = center.x + r * cos(radians).toFloat()
-                    val y = center.y + r * sin(radians).toFloat()
-                    if (i == 0) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
-                }
-                drawPath(wavePath, activeColor, style = activeStroke)
-            }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = if (indeterminate) "…" else "${(fraction * 100).toInt()}%",
-                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 32.sp),
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = formatMbPair(bytesDownloaded, totalBytes),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Text(
-            text = statusCaption,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-            color = MaterialTheme.colorScheme.primary,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-private fun formatMbPair(downloaded: Long, total: Long): String {
-    val dlMb = downloaded / (1024.0 * 1024.0)
-    return if (total > 0L) {
-        val totalMb = total / (1024.0 * 1024.0)
-        String.format(Locale.ENGLISH, "%.1f / %.1f MB", dlMb, totalMb)
-    } else {
-        String.format(Locale.ENGLISH, "%.1f MB", dlMb)
     }
 }
 
