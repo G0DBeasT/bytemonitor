@@ -76,7 +76,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 // Compose UI hosting, and notification-free widget refresh scheduling.
 class MainActivity : ComponentActivity() {
 
-    private var pendingUpdateNavTarget by mutableStateOf<String?>(null)
+    private var pendingUpdateIntent by mutableStateOf<Intent?>(null)
+    private val pendingUpdateNavTarget: String?
+        get() = pendingUpdateIntent?.getStringExtra(UpdateNotificationHelper.EXTRA_UPDATE_NAV_TARGET)
     private var lastIsDarkTheme: Boolean? = null
     private var lastThemeMode: String? = null // "system", "light", "dark"
 
@@ -176,14 +178,16 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pendingUpdateNavTarget = intent.getStringExtra(UpdateNotificationHelper.EXTRA_UPDATE_NAV_TARGET)
+        if (intent.hasExtra(UpdateNotificationHelper.EXTRA_UPDATE_NAV_TARGET)) {
+            pendingUpdateIntent = intent
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        pendingUpdateNavTarget = intent?.getStringExtra(UpdateNotificationHelper.EXTRA_UPDATE_NAV_TARGET)
+        pendingUpdateIntent = intent?.takeIf { it.hasExtra(UpdateNotificationHelper.EXTRA_UPDATE_NAV_TARGET) }
 
         // Remove any ongoing usage notification left over from older versions.
         NotificationCleanup.removeLegacyNotifications(this)
@@ -342,6 +346,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    // Keep the notification target pending through cache cleanup and the
+                    // startup decision. Otherwise the navigation effect can consume it first.
+                    var updateStartupReady by remember(onboardingCompleted) { mutableStateOf(false) }
                     LaunchedEffect(onboardingCompleted) {
                         if (onboardingCompleted != true) return@LaunchedEffect
                         // Invalidate the old build's cache before a startup check can read it.
@@ -355,18 +362,21 @@ class MainActivity : ComponentActivity() {
                             repository.setIgnoredUpdateVersion("")
                             repository.updateLastVersionCode(currentVersionCode)
                         }
-                        if (repository.checkUpdatesAutomatically.first()) {
+                        if (repository.checkUpdatesAutomatically.first() &&
+                            pendingUpdateNavTarget != UpdateNotificationHelper.TARGET_UPDATE_SCREEN
+                        ) {
                             updateViewModel.checkForUpdates(
                                 forceRefresh = false,
                                 showPopupIfAvailable = true,
                             )
                         }
+                        updateStartupReady = true
                     }
 
-                    LaunchedEffect(onboardingCompleted, pendingUpdateNavTarget) {
-                        val navTarget = pendingUpdateNavTarget
-                        if (onboardingCompleted == true && navTarget != null) {
-                            when (navTarget) {
+                    LaunchedEffect(updateStartupReady, pendingUpdateIntent) {
+                        val request = pendingUpdateIntent
+                        if (updateStartupReady && request != null) {
+                            when (pendingUpdateNavTarget) {
                                 UpdateNotificationHelper.TARGET_HOME -> {
                                     homeTabRequestToken++
                                     updateViewModel.checkForUpdates(
@@ -375,11 +385,14 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 UpdateNotificationHelper.TARGET_UPDATE_SCREEN -> {
-                                    updateViewModel.openUpdateScreen()
+                                    updateViewModel.openUpdateScreen(
+                                        notifiedTag = request.getStringExtra(UpdateNotificationHelper.EXTRA_UPDATE_TAG),
+                                    )
                                 }
                             }
-                            pendingUpdateNavTarget = null
-                            intent.removeExtra(UpdateNotificationHelper.EXTRA_UPDATE_NAV_TARGET)
+                            pendingUpdateIntent = null
+                            request.removeExtra(UpdateNotificationHelper.EXTRA_UPDATE_NAV_TARGET)
+                            request.removeExtra(UpdateNotificationHelper.EXTRA_UPDATE_TAG)
                         }
                     }
 

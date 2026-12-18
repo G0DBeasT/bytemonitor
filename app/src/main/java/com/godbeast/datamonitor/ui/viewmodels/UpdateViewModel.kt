@@ -102,7 +102,7 @@ class UpdateViewModel(
                 }
 
                 val showPopup = showPopupIfAvailable && !openScreenIfAvailable &&
-                    latest.tagName != dismissedPopupTag && latest.tagName != repository.ignoredUpdateVersion.first()
+                    latest.tagName != repository.ignoredUpdateVersion.first() && latest.tagName != dismissedPopupTag
                 if (openScreenIfAvailable) {
                     dismissedPopupTag = latest.tagName
                     UpdateNotificationHelper.cancel(appContext)
@@ -127,14 +127,28 @@ class UpdateViewModel(
         _uiState.update { it.copy(showTopUpdatePopup = false) }
     }
 
-    fun openUpdateScreen() {
-        if (!uiState.value.isUpdateAvailable) {
+    fun openUpdateScreen(notifiedTag: String? = null) {
+        // Notification actions don't auto-cancel. Clear the card even on a cold
+        // start, before waiting for the cached release or a network fallback.
+        UpdateNotificationHelper.cancel(appContext)
+        val state = uiState.value
+        val current = state.latestRelease
+        // While the activity was stopped the worker may have cached a newer APK.
+        // Use the tag only to invalidate stale UI. Load the APK URL from the release cache.
+        val stale = notifiedTag != null && current != null &&
+            AppUpdateHelper.isNewerVersion(current.versionClean, notifiedTag)
+        if (stale) {
+            if (state.phase is UpdatePhase.Downloading || state.phase == UpdatePhase.Installing ||
+                state.needsInstallPermissionPrompt
+            ) return
+            _uiState.value = UpdateUiState()
+        }
+        if (stale || !state.isUpdateAvailable) {
             checkForUpdates(forceRefresh = false, openScreenIfAvailable = true)
             return
         }
         checkJob?.cancel()
-        dismissedPopupTag = uiState.value.latestRelease?.tagName
-        UpdateNotificationHelper.cancel(appContext)
+        dismissedPopupTag = current?.tagName
         _uiState.update {
             it.copy(isChecking = false, isUpdateScreenOpen = true, showTopUpdatePopup = false)
         }

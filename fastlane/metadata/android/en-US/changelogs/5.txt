@@ -1,0 +1,5 @@
+• Refactored screens, archive/backup storage, network/cell mappers, and chart loaders with regression tests
+• Redesigned Theme Mode dialog with System/Light/Dark swatch preview cards and UI tests
+• Improved update notifications: skip while in foreground, verify channel state, handle stale tags, and cancel reliably
+• Made the top update banner persistent with horizontal swipe-to-dismiss and refreshed styling
+• Released v0.0.23 (versionCode 5)

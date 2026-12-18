@@ -288,6 +288,7 @@ fun SettingsScreen(
     if (showThemeModeDialog) {
         ThemeModeDialog(
             currentMode = themeMode,
+            currentAppTheme = appTheme,
             onDismiss = { showThemeModeDialog = false },
             onSelectMode = viewModel::setThemeMode,
         )

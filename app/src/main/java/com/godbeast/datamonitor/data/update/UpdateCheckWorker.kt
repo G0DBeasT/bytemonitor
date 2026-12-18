@@ -9,6 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.godbeast.datamonitor.BuildConfig
+import com.godbeast.datamonitor.ByteMonitorApplication
 import com.godbeast.datamonitor.data.UserPreferencesRepository
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -29,18 +30,19 @@ class UpdateCheckWorker(
             return Result.success()
         }
 
-        val ignoredTag = runCatching { repo.ignoredUpdateVersion.first() }.getOrDefault("")
-        val lastNotifiedTag = runCatching { repo.lastNotifiedUpdateTag.first() }.getOrDefault("")
-
         return try {
             val latest = ReleaseChangelogParser.fetchLatestRelease(applicationContext, forceRefresh = true)
             repo.setLastUpdateCheckTime(System.currentTimeMillis())
 
             if (latest == null || !AppUpdateHelper.isNewerVersion(BuildConfig.VERSION_NAME, latest.versionClean)) {
                 UpdateNotificationHelper.cancel(applicationContext)
-            } else if (latest.tagName != ignoredTag && latest.tagName != lastNotifiedTag) {
-                UpdateNotificationHelper.showUpdateAvailableNotification(applicationContext, latest)
-                repo.setLastNotifiedUpdateTag(latest.tagName)
+            } else if (
+                latest.tagName != repo.ignoredUpdateVersion.first() &&
+                latest.tagName != repo.lastNotifiedUpdateTag.first() &&
+                !ByteMonitorApplication.isAppInForeground
+            ) {
+                val posted = UpdateNotificationHelper.showUpdateAvailableNotification(applicationContext, latest)
+                if (posted) repo.setLastNotifiedUpdateTag(latest.tagName)
             }
             Result.success()
         } catch (e: CancellationException) {

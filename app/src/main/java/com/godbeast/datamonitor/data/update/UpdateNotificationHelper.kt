@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.godbeast.datamonitor.ByteMonitorApplication
 import com.godbeast.datamonitor.MainActivity
 import com.godbeast.datamonitor.R
 
@@ -18,8 +19,12 @@ object UpdateNotificationHelper {
     const val CHANNEL_ID = "bytemonitor_app_updates"
     const val NOTIFICATION_ID = 2001
     const val EXTRA_UPDATE_NAV_TARGET = "extra_update_nav_target"
+    const val EXTRA_UPDATE_TAG = "extra_update_tag"
     const val TARGET_HOME = "home"
     const val TARGET_UPDATE_SCREEN = "update_screen"
+
+    private const val ACTION_OPEN_UPDATE_BODY = "com.godbeast.datamonitor.ACTION_OPEN_UPDATE_BODY"
+    private const val ACTION_OPEN_UPDATE_WHATS_NEW = "com.godbeast.datamonitor.ACTION_OPEN_UPDATE_WHATS_NEW"
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -41,57 +46,56 @@ object UpdateNotificationHelper {
                 return false
             }
         }
-        return NotificationManagerCompat.from(context).areNotificationsEnabled()
+        val manager = NotificationManagerCompat.from(context)
+        return manager.areNotificationsEnabled() &&
+            manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
-    fun showUpdateAvailableNotification(context: Context, release: AppReleaseInfo) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
-        ensureChannel(context)
-
-        // Tapping notification body or "What's new" -> opens the full-screen Update page directly
-        val updateScreenIntent = Intent(context, MainActivity::class.java).apply {
+    private fun updateIntent(context: Context, requestCode: Int, action: String, tag: String): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            this.action = action
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_UPDATE_NAV_TARGET, TARGET_UPDATE_SCREEN)
+            putExtra(EXTRA_UPDATE_TAG, tag)
         }
-        val contentPendingIntent = PendingIntent.getActivity(
+        return PendingIntent.getActivity(
             context,
-            NOTIFICATION_ID,
-            updateScreenIntent,
+            requestCode,
+            intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+    }
 
-        val whatsNewPendingIntent = PendingIntent.getActivity(
-            context,
-            NOTIFICATION_ID + 1,
-            updateScreenIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+    fun showUpdateAvailableNotification(context: Context, release: AppReleaseInfo): Boolean {
+        return try {
+            if (!canPostNotifications(context)) return false
+            ensureChannel(context)
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification_bytemonitor)
-            .setContentTitle(context.getString(R.string.notif_update_title))
-            .setContentText(context.getString(R.string.notif_update_body, release.versionClean))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
-            .setAutoCancel(true)
-            .setContentIntent(contentPendingIntent)
-            .addAction(
-                0,
-                context.getString(R.string.notif_action_whats_new),
-                whatsNewPendingIntent,
+            val contentPendingIntent = updateIntent(
+                context, NOTIFICATION_ID, ACTION_OPEN_UPDATE_BODY, release.tagName,
             )
-            .build()
+            val whatsNewPendingIntent = updateIntent(
+                context, NOTIFICATION_ID + 1, ACTION_OPEN_UPDATE_WHATS_NEW, release.tagName,
+            )
+            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification_bytemonitor)
+                .setContentTitle(context.getString(R.string.notif_update_title))
+                .setContentText(context.getString(R.string.notif_update_body, release.versionClean))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+                .setAutoCancel(true)
+                .setOngoing(false)
+                .setContentIntent(contentPendingIntent)
+                .addAction(0, context.getString(R.string.notif_action_whats_new), whatsNewPendingIntent)
+                .build()
 
-        try {
+            // The app may have opened while the system prepared the channel and intents.
+            if (ByteMonitorApplication.isAppInForeground) return false
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            true
         } catch (_: SecurityException) {
-            // Permission revoked concurrently
+            // Permission may be revoked between the check and notify().
+            false
         }
     }
 
