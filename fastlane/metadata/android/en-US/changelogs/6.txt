@@ -1,0 +1,5 @@
+• New: In-app updates now show release notes grouped by category.
+• Fixes: Reduced double counting of removed apps after uninstalls and restores.
+• Fixes: Corrected usage totals across day boundaries and protected saved history from incomplete refreshes.
+• Performance: Large date ranges load in smaller batches to reduce memory use.
+• Changes: Usage, charts, widgets, downloads and speed tests now use 1,024-based units. Displayed values may be lower. Saved byte counts stay the same.
