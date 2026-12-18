@@ -44,8 +44,10 @@ object ApkDownloader {
         val finalFile = File(updatesDir, safeName)
 
         val conn = openFollowingRedirects(downloadUrl)
-        val partFile = File.createTempFile("apk-", ".part", updatesDir)
+        var pending: File? = null
         try {
+            val partFile = File.createTempFile("apk-", ".part", updatesDir)
+            pending = partFile
             val code = conn.responseCode
             if (code !in 200..299) {
                 throw IOException("Download failed with HTTP $code")
@@ -88,7 +90,7 @@ object ApkDownloader {
             }
             emit(DownloadEvent.Completed(finalFile))
         } catch (t: Throwable) {
-            partFile.delete()
+            pending?.delete()
             throw t
         } finally {
             conn.disconnect()
@@ -105,15 +107,18 @@ object ApkDownloader {
                 connectTimeout = 15_000
                 readTimeout = 30_000
             }
-            val code = conn.responseCode
-            if (code in listOf(301, 302, 303, 307, 308)) {
-                val location = conn.getHeaderField("Location")
+            val location = try {
+                when (conn.responseCode) {
+                    301, 302, 303, 307, 308 -> conn.getHeaderField("Location")
+                    else -> return conn
+                }
+            } catch (failure: Throwable) {
                 conn.disconnect()
-                if (location.isNullOrBlank()) throw IOException("Redirect without Location header")
-                currentUrl = URL(URL(currentUrl), location).toString()
-            } else {
-                return conn
+                throw failure
             }
+            conn.disconnect()
+            if (location.isNullOrBlank()) throw IOException("Redirect without Location header")
+            currentUrl = URL(URL(currentUrl), location).toString()
         }
         throw IOException("Too many redirects while downloading APK")
     }

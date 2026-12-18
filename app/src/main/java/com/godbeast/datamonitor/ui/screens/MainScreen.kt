@@ -14,7 +14,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
@@ -27,17 +26,11 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.godbeast.datamonitor.R
-import com.godbeast.datamonitor.data.UserPreferencesRepository
-import com.godbeast.datamonitor.ui.components.FloatingCapsuleNavigationBar
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.godbeast.datamonitor.ByteMonitorApplication
 import com.godbeast.datamonitor.ui.components.TopUpdatePopupBanner
 import com.godbeast.datamonitor.ui.viewmodels.AppUsageInfo
 import com.godbeast.datamonitor.ui.viewmodels.AppUsageViewModel
@@ -112,7 +105,7 @@ fun MainScreen(
     }
 
     // Only the update overlay needs to recompose for individual download progress events.
-    val updateState = updateViewModel.uiState.collectAsState()
+    val updateState = updateViewModel.uiState.collectAsStateWithLifecycle()
     val isUpdateScreenOpen by remember(updateState) { derivedStateOf { updateState.value.isUpdateScreenOpen } }
     val popupVisible by remember(updateState) { derivedStateOf { updateState.value.showTopUpdatePopup } }
     val latestTag by remember(updateState) { derivedStateOf { updateState.value.latestRelease?.tagName } }
@@ -153,7 +146,14 @@ fun MainScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val context = LocalContext.current
-    val repository = remember { UserPreferencesRepository(context.applicationContext) }
+    val repository = remember(context) { (context.applicationContext as ByteMonitorApplication).container.preferencesRepository }
+
+    // A pager may retain the adjacent page after it leaves the viewport.
+    LaunchedEffect(pagerState.settledPage, hasOpenOverlay, speedTestViewModel) {
+        if ((pagerState.settledPage != 1 || hasOpenOverlay) && speedTestViewModel.uiState.value.isRunning) {
+            speedTestViewModel.stopTest()
+        }
+    }
 
     // Silently refresh Home whenever it becomes visible again (returning from Settings, AppDetail, Widgets, or UpdateScreen)
     val isHomeVisible = pagerState.currentPage == 0 && !hasOpenOverlay
@@ -171,51 +171,7 @@ fun MainScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         Row(modifier = Modifier.fillMaxSize()) {
             if (isWideScreen) {
-                NavigationRail(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ) {
-                    Spacer(modifier = Modifier.weight(1f))
-                    var railHomeCenter by remember { mutableStateOf(Offset.Zero) }
-                    NavigationRailItem(
-                        modifier = Modifier.onGloballyPositioned { railHomeCenter = it.boundsInRoot().center },
-                        icon = {
-                            Icon(
-                                imageVector = if (activeTabDestination == Destination.Home) Icons.Filled.Home else Icons.Outlined.Home,
-                                contentDescription = stringResource(R.string.title_home)
-                            )
-                        },
-                        label = { Text(stringResource(R.string.title_home), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        selected = activeTabDestination == Destination.Home,
-                        onClick = { onTabSelected(Destination.Home) }
-                    )
-                    var railSpeedCenter by remember { mutableStateOf(Offset.Zero) }
-                    NavigationRailItem(
-                        modifier = Modifier.onGloballyPositioned { railSpeedCenter = it.boundsInRoot().center },
-                        icon = {
-                            Icon(
-                                imageVector = if (activeTabDestination == Destination.SpeedTest) Icons.Filled.Speed else Icons.Outlined.Speed,
-                                contentDescription = stringResource(R.string.nav_speed_test)
-                            )
-                        },
-                        label = { Text(stringResource(R.string.nav_speed_test), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        selected = activeTabDestination == Destination.SpeedTest,
-                        onClick = { onTabSelected(Destination.SpeedTest) }
-                    )
-                    var railSettingsCenter by remember { mutableStateOf(Offset.Zero) }
-                    NavigationRailItem(
-                        modifier = Modifier.onGloballyPositioned { railSettingsCenter = it.boundsInRoot().center },
-                        icon = {
-                            Icon(
-                                imageVector = if (activeTabDestination == Destination.Settings) Icons.Filled.Settings else Icons.Outlined.Settings,
-                                contentDescription = stringResource(R.string.title_settings)
-                            )
-                        },
-                        label = { Text(stringResource(R.string.title_settings), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        selected = activeTabDestination == Destination.Settings,
-                        onClick = { onTabSelected(Destination.Settings) }
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                }
+                MainNavigationRail(activeTabDestination, onTabSelected)
             }
 
             Scaffold(
@@ -232,13 +188,12 @@ fun MainScreen(
                             .background(MaterialTheme.colorScheme.background),
                         userScrollEnabled = !hasOpenOverlay && !isGraphPanning
                     ) { page ->
-                        val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
-                        val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
-
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
+                                    val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                                    val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
                                     // Morphe page transition effect: subtle scale and gentle fade
                                     val scale = 1f - 0.05f * absOffset
                                     val alphaVal = 1f - 0.2f * absOffset
@@ -287,12 +242,7 @@ fun MainScreen(
                                 .navigationBarsPadding()
                                 .padding(bottom = 8.dp)
                         ) {
-                            val currentFraction = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 2f)
-                            FloatingCapsuleNavigationBar(
-                                activeDestination = activeTabDestination,
-                                onNavigate = { destination, _ -> onTabSelected(destination) },
-                                pagerOffsetFraction = currentFraction
-                            )
+                            MainNavigationCapsule(pagerState, activeTabDestination, onTabSelected)
                         }
                     }
                 }
