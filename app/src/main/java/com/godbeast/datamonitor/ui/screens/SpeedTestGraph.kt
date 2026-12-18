@@ -49,6 +49,7 @@ import com.godbeast.datamonitor.data.speedtest.SpeedSample
 import com.godbeast.datamonitor.data.speedtest.SpeedTestChartTab
 import com.godbeast.datamonitor.data.speedtest.SpeedTestEngine
 import com.godbeast.datamonitor.ui.components.SlidingPillSegmentedBar
+import com.godbeast.datamonitor.utils.SizeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -139,7 +140,7 @@ internal fun SpeedTestGraphCard(
 // ---------------------------------------------------------------------------
 private val CHART_SPEED_STEPS = floatArrayOf(
     0.5f, 1f, 2f, 2.5f, 5f, 7.5f, 10f, 15f, 20f, 25f, 30f, 50f, 75f,
-    100f, 150f, 200f, 300f, 500f, 750f, 1000f,
+    100f, 150f, 200f, 300f, 500f, 750f, SizeFormatter.UNIT_STEP.toFloat(),
 )
 private val CHART_X_TICK_STEPS = floatArrayOf(0.5f, 1f, 2f, 5f, 10f)
 

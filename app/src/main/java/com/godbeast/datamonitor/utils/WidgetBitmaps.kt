@@ -381,27 +381,13 @@ object WidgetBitmaps {
      * Examples: ("50.2", "GB"), ("248", "MB"), ("0", "B").
      */
     fun formatCompactParts(bytes: Long): Pair<String, String> {
-        val safe = max(0L, bytes)
-        val safeDouble = safe.toDouble()
-        val locale = Locale.ENGLISH
-        val kb = 1000.0
-        val mb = kb * 1000.0
-        val gb = mb * 1000.0
-        val tb = gb * 1000.0
-
-        fun fmt(value: Double): String = when {
-            value >= 100.0 || value % 1.0 == 0.0 -> String.format(locale, "%.0f", value)
-            value >= 10.0 -> String.format(locale, "%.1f", value)
-            else -> String.format(locale, "%.2f", value)
+        val (value, unit) = SizeFormatter.parts(bytes, compact = true)
+        val format = when {
+            value >= 100.0 || value % 1.0 == 0.0 -> "%.0f"
+            value >= 10.0 -> "%.1f"
+            else -> "%.2f"
         }
-
-        return when {
-            safeDouble / gb >= 999.5 -> fmt(safeDouble / tb) to "TB"
-            safeDouble / mb >= 999.5 -> fmt(safeDouble / gb) to "GB"
-            safeDouble / kb >= 999.5 -> fmt(safeDouble / mb) to "MB"
-            safe >= kb -> fmt(safeDouble / kb) to "KB"
-            else -> safe.toString() to "B"
-        }
+        return String.format(Locale.ENGLISH, format, value) to unit
     }
 
     /**

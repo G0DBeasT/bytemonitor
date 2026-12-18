@@ -47,6 +47,7 @@ import com.godbeast.datamonitor.data.speedtest.SpeedTestChartTab
 import com.godbeast.datamonitor.data.speedtest.SpeedTestPhase
 import com.godbeast.datamonitor.data.speedtest.SpeedTestUiState
 import com.godbeast.datamonitor.ui.theme.LocalAppExtendedColors
+import com.godbeast.datamonitor.utils.SizeFormatter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
@@ -304,7 +305,7 @@ internal fun formatSpeed(valueMBps: Double?): String {
     if (valueMBps == null || valueMBps.isNaN() || valueMBps.isInfinite()) return "-"
     val safe = valueMBps.coerceAtLeast(0.0)
     return when {
-        safe >= 1000.0 -> String.format(Locale.US, "%.2f GB/s", safe / 1000.0)
+        safe >= SizeFormatter.UNIT_STEP -> String.format(Locale.US, "%.2f GB/s", safe / SizeFormatter.UNIT_STEP)
         safe >= 10.0 -> String.format(Locale.US, "%.1f MB/s", safe)
         else -> String.format(Locale.US, "%.2f MB/s", safe)
     }
