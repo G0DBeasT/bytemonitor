@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.godbeast.datamonitor.ui.theme.bounceClick
 
@@ -81,7 +82,7 @@ fun SlidingPillSegmentedBar(
             // Sliding Active Pill Indicator
             Box(
                 modifier = Modifier
-                    .offset(x = animatedOffset)
+                    .offset { IntOffset(animatedOffset.roundToPx(), 0) }
                     .width(segmentWidth)
                     .fillMaxHeight()
                     .clip(CircleShape)

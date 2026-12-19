@@ -1,9 +1,6 @@
 package com.godbeast.datamonitor.ui.screens
 
 import android.Manifest
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -71,6 +68,7 @@ import com.godbeast.datamonitor.data.network.CellFilterTab
 import com.godbeast.datamonitor.data.network.CellInfoReader
 import com.godbeast.datamonitor.data.network.CellSnapshot
 import com.godbeast.datamonitor.ui.components.SlidingPillSegmentedBar
+import com.godbeast.datamonitor.utils.PermissionHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -212,10 +210,7 @@ fun CellInfoScreen(
                     )
                 },
                 onOpenAppSettings = {
-                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                        data = Uri.fromParts("package", context.packageName, null)
-                    }
-                    runCatching { context.startActivity(intent) }
+                    PermissionHelper.openSettings(context, PermissionHelper.buildAppInfoIntent(context))
                 },
                 modifier = Modifier
                     .fillMaxSize()
@@ -288,9 +283,7 @@ fun CellInfoScreen(
                                 }
                                 FilledTonalButton(
                                     onClick = {
-                                        runCatching {
-                                            context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-                                        }
+                                        PermissionHelper.openLocationSettings(context)
                                     },
                                 ) {
                                     Text(stringResource(R.string.cell_info_enable))

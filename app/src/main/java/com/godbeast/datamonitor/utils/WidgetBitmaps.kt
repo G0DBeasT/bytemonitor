@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.createBitmap
 import com.godbeast.datamonitor.ui.theme.WidgetThemeColors
 import java.util.Locale
 import kotlin.math.ceil
@@ -162,7 +163,7 @@ object WidgetBitmaps {
     ): Bitmap {
         val width = max(1, widthPx)
         val height = max(1, heightPx)
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val w = width.toFloat()
         val h = height.toFloat()
@@ -256,7 +257,7 @@ object WidgetBitmaps {
     ): Bitmap {
         val width = max(1, widthPx)
         val height = max(1, heightPx)
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val w = width.toFloat()
         val h = height.toFloat()
@@ -412,7 +413,7 @@ object WidgetBitmaps {
         theme: WidgetThemeColors,
     ): Bitmap {
         val sizePx = min(widthPx, heightPx).coerceIn(140, 640)
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
         val s = sizePx.toFloat()

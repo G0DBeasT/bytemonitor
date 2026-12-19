@@ -25,6 +25,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
@@ -123,11 +124,8 @@ class MainActivity : ComponentActivity() {
         val win = window ?: return
         val decor = win.decorView
 
-        // 2. Disable system contrast scrims
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            win.isStatusBarContrastEnforced = false
-            win.isNavigationBarContrastEnforced = false
-        }
+        // 2. Edge-to-edge and both themes already disable status bar contrast.
+        win.isNavigationBarContrastEnforced = false
 
         // 3. Apply via WindowCompat
         val compatController = WindowCompat.getInsetsController(win, decor)
@@ -308,7 +306,7 @@ class MainActivity : ComponentActivity() {
                     val checkUpdatesAutomatically by repository.checkUpdatesAutomatically.collectAsState(true)
                     val updateNotificationsEnabled by repository.updateNotificationsEnabled.collectAsState(true)
                     val hasPromptedUpdateNotifications by repository.hasPromptedUpdateNotifications.collectAsState(true)
-                    var homeTabRequestToken by remember { mutableStateOf(0) }
+                    var homeTabRequestToken by remember { mutableIntStateOf(0) }
 
                     val notifPermissionLauncher = rememberLauncherForActivityResult(
                         contract = ActivityResultContracts.RequestPermission(),

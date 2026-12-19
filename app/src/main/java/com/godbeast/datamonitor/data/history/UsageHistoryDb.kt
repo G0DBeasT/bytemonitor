@@ -867,7 +867,11 @@ class UsageHistoryDb private constructor(context: Context) :
     }
 
     fun checkpoint() {
-        runCatching { checkpointForBackup() }
+        try {
+            checkpointForBackup()
+        } catch (_: RuntimeException) {
+            // Periodic checkpoints can be retried. Exports check the result directly.
+        }
     }
 
     internal fun checkpointForBackup(): Boolean =

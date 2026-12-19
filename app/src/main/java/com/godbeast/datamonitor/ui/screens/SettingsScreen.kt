@@ -44,9 +44,9 @@ fun SettingsScreen(
     onOpenCellInfo: () -> Unit,
     onOpenBackupSettings: () -> Unit,
     onCheckForUpdates: () -> Unit,
+    modifier: Modifier = Modifier,
     historyRefreshToken: Int = 0,
     scrollToTopEvents: Flow<Unit> = emptyFlow(),
-    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
 

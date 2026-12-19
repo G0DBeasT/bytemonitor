@@ -33,11 +33,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.godbeast.datamonitor.R
 import com.godbeast.datamonitor.ui.screens.Destination
 import com.godbeast.datamonitor.ui.theme.bounceClick
+import kotlin.math.roundToInt
 
 /**
  * Compact floating capsule navigation bar proportionally matched to the Morphe app.
@@ -51,7 +53,7 @@ fun FloatingCapsuleNavigationBar(
     activeDestination: Destination,
     onNavigate: (Destination, Offset) -> Unit,
     modifier: Modifier = Modifier,
-    pagerOffsetFraction: Float? = null
+    pagerOffsetFraction: (() -> Float)? = null
 ) {
     val itemWidth = 70.dp
     val itemHeight = 38.dp
@@ -66,15 +68,12 @@ fun FloatingCapsuleNavigationBar(
     }
 
     // Continuous fraction: 0f = Home, 1f = Speed Test, 2f = Settings
-    val effectiveFraction = pagerOffsetFraction?.coerceIn(0f, 2f) ?: destinationIndex
-    val latestFraction by rememberUpdatedState(effectiveFraction)
+    val fraction = pagerOffsetFraction ?: { destinationIndex }
     val totalSpan = itemWidth + itemGap
 
-    val animatedOffset: Dp = if (pagerOffsetFraction != null) {
-        totalSpan * effectiveFraction
-    } else {
+    val animatedOffset = if (pagerOffsetFraction == null) {
         val targetOffset = totalSpan * destinationIndex
-        val anim by animateDpAsState(
+        animateDpAsState(
             targetValue = targetOffset,
             animationSpec = spring(
                 dampingRatio = 0.82f,
@@ -82,15 +81,20 @@ fun FloatingCapsuleNavigationBar(
             ),
             label = "PillSlideAnimation"
         )
-        anim
-    }
+    } else null
 
-    val isHomeActive = effectiveFraction < 0.5f
-    val isSpeedActive = effectiveFraction >= 0.5f && effectiveFraction < 1.5f
-    val isSettingsActive = effectiveFraction >= 1.5f
+    // The indicator and needle follow every frame. Labels only change at a midpoint.
+    val activeIndex by remember(fraction) {
+        derivedStateOf { fraction().roundToInt() }
+    }
+    val isHomeActive = activeIndex == 0
+    val isSpeedActive = activeIndex == 1
+    val isSettingsActive = activeIndex == 2
 
     // Signature Morphe Settings gear rotation (0° to 90° with spring physics when entering Settings)
-    val targetRotation = (effectiveFraction - 1f).coerceIn(0f, 1f) * 90f
+    val targetRotation by remember(fraction) {
+        derivedStateOf { (fraction() - 1f).coerceIn(0f, 1f) * 90f }
+    }
     val settingsRotation by animateFloatAsState(
         targetValue = targetRotation,
         animationSpec = spring(
@@ -124,7 +128,10 @@ fun FloatingCapsuleNavigationBar(
             // Sliding Active Capsule Indicator
             Box(
                 modifier = Modifier
-                    .offset(x = animatedOffset)
+                    .offset {
+                        val position = animatedOffset?.value ?: totalSpan * fraction()
+                        IntOffset(position.roundToPx(), 0)
+                    }
                     .width(itemWidth)
                     .height(itemHeight)
                     .clip(CircleShape)
@@ -162,7 +169,7 @@ fun FloatingCapsuleNavigationBar(
                     onClick = { center -> onNavigate(Destination.SpeedTest, center) },
                     customIcon = { iconColor, iconModifier ->
                         AnimatedSpeedGaugeIcon(
-                            pageProgress = { latestFraction },
+                            pageProgress = fraction,
                             color = iconColor,
                             modifier = iconModifier,
                             iconSize = 18.dp,

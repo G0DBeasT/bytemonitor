@@ -85,7 +85,7 @@ internal fun currentMonthDailyTotals(context: Context, today: TodayUsage? = null
     val startEpoch = LocalDate.of(year, month, 1).toEpochDay()
     val endEpoch = LocalDate.of(year, month, elapsedDay).toEpochDay()
 
-    runCatching {
+    try {
         val db = UsageHistoryDb.get(context)
         for (dayUsage in db.read(startEpoch, endEpoch)) {
             val dom = LocalDate.ofEpochDay(dayUsage.day).dayOfMonth
@@ -94,6 +94,8 @@ internal fun currentMonthDailyTotals(context: Context, today: TodayUsage? = null
                 archivedDays[dom - 1] = true
             }
         }
+    } catch (_: Exception) {
+        // Days missing from the archive are queried individually below.
     }
 
     val nowMs = now.timeInMillis

@@ -67,6 +67,8 @@ class ByteMonitorApplication : Application() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        // Older Android releases still send this level. Keep the original eviction threshold.
+        @Suppress("DEPRECATION")
         if (level >= TRIM_MEMORY_MODERATE) {
             AppUsageResolver.clearCache()
             AppDetailViewModel.clearUidsCache()

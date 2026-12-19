@@ -70,7 +70,7 @@ internal fun readTodayUsage(context: Context): TodayUsage {
             }
             val all = WidgetHourTotals()
             val perUid = WidgetHourTotals()
-            runCatching {
+            try {
                 manager.queryDetails(transport, null, queryStart - pad, nowMs + pad).use { stats ->
                     while (stats.hasNextBucket()) {
                         if (!stats.getNextBucket(bucket)) break
@@ -80,6 +80,8 @@ internal fun readTodayUsage(context: Context): TodayUsage {
                         }
                     }
                 }
+            } catch (_: Exception) {
+                // Keep any partial buckets. The device summary can still supply the total.
             }
             live.addTransport(all, perUid)
         }

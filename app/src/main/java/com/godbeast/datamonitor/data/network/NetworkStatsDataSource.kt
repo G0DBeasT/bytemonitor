@@ -125,7 +125,7 @@ class NetworkStatsDataSource(context: Context) {
         val pad = maxBucketSpanMs
         fun collectTransport(transport: Int, offset: Int) {
             val bucket = NetworkStats.Bucket()
-            runCatching {
+            try {
                 val from = (windowStart - pad).coerceAtLeast(0)
                 val until = windowEnd + pad
                 val query = if (uids.size == 1) {
@@ -142,6 +142,9 @@ class NetworkStatsDataSource(context: Context) {
                         }
                     }
                 }
+            } catch (_: Exception) {
+                // Keep any buckets already received and query the other transport independently.
+                return
             }
         }
         collectTransport(NetworkCapabilities.TRANSPORT_CELLULAR, 0)
