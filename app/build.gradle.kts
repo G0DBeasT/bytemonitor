@@ -6,8 +6,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-val defaultVersionName = "0.0.24"
-val defaultVersionCode = 6
+val defaultVersionName = "0.1.0"
+val defaultVersionCode = 7
 
 val appVersionName = providers.gradleProperty("appVersionName")
     .orElse(providers.environmentVariable("APP_VERSION_NAME"))

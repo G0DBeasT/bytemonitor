@@ -1,0 +1,7 @@
+• New: Swipe between Download and Upload graphs in Speed Test.
+• New: Swipe between Cell Info tabs without moving the signal summary.
+• Fixes: Rapid theme changes keep your last selection. The AMOLED row animates smoothly.
+• Fixes: Restored Android widget previews.
+• Performance: The Speed Test pulse pauses offscreen.
+• Changes: Speed graphs have a subtle vertical axis and a shorter flat start.
+• Changes: The navigation bar follows swipes in right-to-left layouts too.
