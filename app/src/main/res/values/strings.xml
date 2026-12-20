@@ -361,6 +361,7 @@
     <string name="cell_info_location_off_desc">Turn on device Location so Android can report live cell tower details.</string>
     <string name="cell_info_enable">Enable</string>
     <string name="cell_info_empty_title">No cellular towers detected</string>
+    <string name="cell_info_empty_serving">No serving cells detected</string>
     <string name="cell_info_empty_desc">Make sure a SIM card is active and cellular radio is enabled.</string>
 
     <!-- Feedback & Support -->

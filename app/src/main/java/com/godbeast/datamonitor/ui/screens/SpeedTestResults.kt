@@ -89,9 +89,6 @@ internal fun SpeedTestActiveView(
         SpeedTestPhase.IDLE -> ""
     }
 
-    val isGraphLive = (uiState.phase == SpeedTestPhase.DOWNLOAD && uiState.selectedTab == SpeedTestChartTab.DOWNLOAD) ||
-        (uiState.phase == SpeedTestPhase.UPLOAD && uiState.selectedTab == SpeedTestChartTab.UPLOAD)
-
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -144,13 +141,11 @@ internal fun SpeedTestActiveView(
         item(key = "live_graph_card", contentType = "live_graph_card") {
             SpeedTestGraphCard(
                 selectedTab = uiState.selectedTab,
-                samples = uiState.activeSamples,
-                isLiveSampling = isGraphLive,
-                lineColor = if (uiState.selectedTab == SpeedTestChartTab.DOWNLOAD) {
-                    extendedColors.chartDownload
-                } else {
-                    extendedColors.chartUpload
-                },
+                downloadSamples = uiState.downloadSamples,
+                uploadSamples = uiState.uploadSamples,
+                phase = uiState.phase,
+                downloadColor = extendedColors.chartDownload,
+                uploadColor = extendedColors.chartUpload,
                 onSelectTab = onSelectTab,
             )
         }
