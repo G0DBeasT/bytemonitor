@@ -355,9 +355,6 @@ object ArchiveBackup {
         return results
     }
 
-    internal fun findSafFile(context: Context, treeUri: Uri, displayName: String): Uri? =
-        listSafFiles(context, treeUri).firstOrNull { it.first.equals(displayName, ignoreCase = true) }?.second
-
     private fun orderedRestoreCandidatesSaf(context: Context, treeUri: Uri): List<Uri> =
         orderRestoreCandidates(
             entries = listSafFiles(context, treeUri)
