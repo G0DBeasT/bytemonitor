@@ -1,0 +1,5 @@
+• New: Search Home by app name or package within the selected period and network.
+• New: Tap Data used after a speed test to see how much you downloaded and uploaded.
+• New: View your last 20 speed tests on this device, filter by Mobile or Wi-Fi, and tap a result for details.
+• Fixes: Backups now stop if older history cannot be merged. Both copies must succeed before cleanup.
+• Fixes: Unrelated app names containing “nat” no longer count as tethering.
