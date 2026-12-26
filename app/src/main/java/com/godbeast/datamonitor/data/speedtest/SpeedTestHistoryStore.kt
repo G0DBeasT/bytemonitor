@@ -82,16 +82,16 @@ class SpeedTestHistoryStore(private val context: Context) {
     suspend fun recordRun(run: SpeedTestRun) {
         val stored = run.scaleRates(1.0 / STORED_TO_BINARY)
         context.dataStore.edit { prefs ->
+            // A decoding failure aborts the atomic edit instead of silently erasing older tests.
             val currentRuns = prefs[Keys.RECENT_RUNS_JSON]?.let {
-                runCatching { json.decodeFromString<List<SpeedTestRun>>(it) }.getOrDefault(emptyList())
+                json.decodeFromString<List<SpeedTestRun>>(it)
             } ?: emptyList()
 
             val updatedRuns = (listOf(stored) + currentRuns).take(MAX_RECENT_RUNS)
             prefs[Keys.RECENT_RUNS_JSON] = json.encodeToString(updatedRuns)
 
             val currentBestMap = prefs[Keys.BEST_BY_NETWORK_JSON]?.let {
-                runCatching { json.decodeFromString<Map<String, NetworkBestMetrics>>(it) }
-                    .getOrDefault(emptyMap())
+                json.decodeFromString<Map<String, NetworkBestMetrics>>(it)
             }?.toMutableMap() ?: mutableMapOf()
 
             val existing = currentBestMap[run.networkKey]
@@ -133,7 +133,7 @@ class SpeedTestHistoryStore(private val context: Context) {
     }
 
     companion object {
-        private const val MAX_RECENT_RUNS = 20
+        internal const val MAX_RECENT_RUNS = 20
         private const val STORED_TO_BINARY = 1_000_000.0 / SizeFormatter.MB
     }
 }
