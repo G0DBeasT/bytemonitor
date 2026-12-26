@@ -2,6 +2,7 @@
 // the download/upload gauge, and the selection-aware app breakdown.
 package com.godbeast.datamonitor.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -9,19 +10,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -113,7 +115,14 @@ fun HomeScreen(
         }
     }
 
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    val appQuery = rememberTextFieldState()
+    BackHandler(enabled = isHomeVisible && hasUsageAccess && searchOpen) {
+        appQuery.clearText()
+        searchOpen = false
+    }
     val displayApps = viewModel.displayApps
+    val matchingApps = matchingUsageApps(displayApps, appQuery.text.toString())
 
     val maxUsageBytes = remember(displayApps, selectedChartType) {
         displayApps.firstOrNull()?.let { app ->
@@ -141,7 +150,7 @@ fun HomeScreen(
 
     LazyColumn(
         state = listState,
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().then(if (searchOpen && isHomeVisible) Modifier.imePadding() else Modifier),
         contentPadding = PaddingValues(top = 0.dp, bottom = 80.dp + navBarsBottom),
         verticalArrangement = Arrangement.Top,
         userScrollEnabled = true
@@ -209,30 +218,12 @@ fun HomeScreen(
         /* ---- app breakdown for the selected period or bar ---- */
         if (hasUsageAccess) {
             item(key = "apps_header", contentType = "apps_header") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.chart_apps_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = viewModel.homeAppsScope,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                HomeAppsHeader(
+                    scope = viewModel.homeAppsScope,
+                    query = if (searchOpen) appQuery else null,
+                    onSearchOpenChange = { searchOpen = it },
+                    isHomeVisible = isHomeVisible,
+                )
             }
 
             if (isScrubbing || viewModel.isHomeAppsLoading) {
@@ -242,7 +233,7 @@ fun HomeScreen(
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
-            } else if (displayApps.isEmpty()) {
+            } else if (matchingApps.isEmpty()) {
                 item(key = "no_apps_data", contentType = "no_apps_data") {
                     Box(
                         modifier = Modifier
@@ -251,7 +242,9 @@ fun HomeScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = stringResource(R.string.msg_no_usage_data),
+                            text = stringResource(
+                                if (displayApps.isEmpty()) R.string.msg_no_usage_data else R.string.no_matching_apps
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -259,7 +252,7 @@ fun HomeScreen(
                 }
             } else {
                 itemsIndexed(
-                    items = displayApps,
+                    items = matchingApps,
                     key = { _, it -> it.packageName },
                     contentType = { _, _ -> "app_usage" },
                 ) { index, appUsage ->
