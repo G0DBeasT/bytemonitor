@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
 import java.io.IOException
 
 /**
@@ -122,6 +125,21 @@ class SpeedTestHistoryStore(private val context: Context) {
             }
             currentBestMap[run.networkKey] = merged
             prefs[Keys.BEST_BY_NETWORK_JSON] = json.encodeToString(currentBestMap)
+        }
+    }
+
+    suspend fun deleteRun(run: SpeedTestRun) {
+        context.dataStore.edit { prefs ->
+            val raw = prefs[Keys.RECENT_RUNS_JSON] ?: return@edit
+            val records = json.parseToJsonElement(raw).jsonArray
+            // Filtered positions can change during a test, and timestamps can repeat.
+            // Compare in display units, but keep every surviving record in its original units.
+            val index = records.indexOfFirst {
+                json.decodeFromJsonElement<SpeedTestRun>(it).scaleRates(STORED_TO_BINARY) == run
+            }
+            if (index >= 0) {
+                prefs[Keys.RECENT_RUNS_JSON] = JsonArray(records.toMutableList().apply { removeAt(index) }).toString()
+            }
         }
     }
 
