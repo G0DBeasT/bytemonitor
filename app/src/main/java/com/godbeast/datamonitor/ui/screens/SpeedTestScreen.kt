@@ -53,7 +53,7 @@ fun SpeedTestScreen(
     var showHistory by rememberSaveable { mutableStateOf(false) }
     if (showHistory && isPageActive) {
         val runs by viewModel.recentRuns.collectAsStateWithLifecycle(initialValue = null)
-        SpeedTestHistorySheet(runs) { showHistory = false }
+        SpeedTestHistorySheet(runs, onDelete = viewModel::deleteRun) { showHistory = false }
     }
 
     Column(
