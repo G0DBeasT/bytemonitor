@@ -33,6 +33,19 @@ class SpeedTestViewModel(
     val recentRuns = historyStore.recentRuns
     private var activeTestJob: Job? = null
 
+    fun deleteRun(run: SpeedTestRun, onFailure: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { historyStore.deleteRun(run) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.w("SpeedTest", "Could not delete the saved test", failure)
+                onFailure()
+            }
+        }
+    }
+
     fun selectChartTab(tab: SpeedTestChartTab) {
         _uiState.update { it.copy(selectedTab = tab) }
     }
