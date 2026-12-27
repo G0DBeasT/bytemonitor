@@ -1,0 +1,4 @@
+• New: Search directly above the app list on Home. Type the start of an app name or a package prefix like com.google.
+• New: Tap a speed test to bring latency, jitter and data used in MB into view. Swipe right to delete just that test.
+• Fixes: The search icon stays in place as dates change, and the list stays put as you type.
+• Fixes: Automatic update checks now run when you return to ByteMonitor, even if system notifications are off.
