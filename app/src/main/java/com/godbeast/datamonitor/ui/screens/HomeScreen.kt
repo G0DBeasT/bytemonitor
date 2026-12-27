@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -135,6 +136,9 @@ fun HomeScreen(
     }
 
     val listState = rememberLazyListState()
+    val searching = searchOpen && hasUsageAccess
+    var resultsTop by rememberSaveable { mutableIntStateOf(0) }
+    var resultHeight by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(scrollToTopEvents) {
         scrollToTopEvents.collectLatest {
             if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
@@ -150,8 +154,8 @@ fun HomeScreen(
 
     LazyColumn(
         state = listState,
-        modifier = modifier.fillMaxSize().then(if (searchOpen && isHomeVisible) Modifier.imePadding() else Modifier),
-        contentPadding = PaddingValues(top = 0.dp, bottom = 80.dp + navBarsBottom),
+        modifier = modifier.fillMaxSize().then(if (searching && isHomeVisible) Modifier.imePadding() else Modifier),
+        contentPadding = PaddingValues(bottom = if (searching && WindowInsets.isImeVisible) 0.dp else 80.dp + navBarsBottom),
         verticalArrangement = Arrangement.Top,
         userScrollEnabled = true
     ) {
@@ -220,8 +224,17 @@ fun HomeScreen(
             item(key = "apps_header", contentType = "apps_header") {
                 HomeAppsHeader(
                     scope = viewModel.homeAppsScope,
-                    query = if (searchOpen) appQuery else null,
-                    onSearchOpenChange = { searchOpen = it },
+                    query = appQuery,
+                    expanded = searching,
+                    onSearchOpenChange = { open ->
+                        if (open) {
+                            val visible = listState.layoutInfo.visibleItemsInfo
+                            val firstApp = visible.firstOrNull { it.contentType == "app_usage" }
+                            resultsTop = firstApp?.offset ?: 0
+                            resultHeight = firstApp?.size ?: 0
+                        }
+                        searchOpen = open
+                    },
                     isHomeVisible = isHomeVisible,
                 )
             }
@@ -270,6 +283,19 @@ fun HomeScreen(
                             onClick = remember(onAppClick, appUsage) { { onAppClick(appUsage) } }
                         )
                     }
+                }
+            }
+            // When filtering a partially scrolled list, reserve only the missing space
+            // below the results. Otherwise LazyColumn scrolls back to fill the viewport.
+            if (searching && resultHeight > 0 && matchingApps.size < displayApps.size) {
+                val resultsEnd = resultsTop + resultHeight * matchingApps.size.coerceAtLeast(1)
+                item(key = "search_space", contentType = "search_space") {
+                    Spacer(
+                        Modifier.layout { spacer, constraints ->
+                            val viewport = spacer.measure(constraints).height
+                            layout(0, (viewport - resultsEnd).coerceAtLeast(0)) {}
+                        }.fillParentMaxHeight()
+                    )
                 }
             }
         }
