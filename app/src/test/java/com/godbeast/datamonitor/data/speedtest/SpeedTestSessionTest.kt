@@ -52,7 +52,38 @@ class SpeedTestSessionTest {
         context.dataStore.edit { it[key] = "unrecognized" }
         val failure = runCatching { store.recordRun(SpeedTestRun(1, "mobile", 1.0, 1.0, 1.0, 1.0)) }
         assertTrue(failure.isFailure)
+        assertTrue(runCatching { store.deleteRun(SpeedTestRun(1, "mobile", 1.0, 1.0, 1.0, 1.0)) }.isFailure)
         assertEquals("unrecognized", context.dataStore.data.first()[key])
+    }
+
+    @Test fun deletingOneRunSurvivesReopeningAndPreservesSameTimeRunsAndNetworkBests() = runBlocking {
+        val original = SpeedTestRun(123, "wifi", 3.14159265, 1.2, 33.0, 1.75)
+        store.recordRun(original)
+        store.recordRun(original.copy(transfer = SpeedTestTransfer(123L, 234L)))
+        store.recordRun(original.copy(networkKey = "mobile"))
+        val selected = store.recentRuns.first()[1]
+        // A newer result arrives while the user is swiping in the Wi-Fi filter.
+        store.recordRun(original.copy(timestampMillis = 124))
+        val before = store.recentRuns.first()
+        val bests = store.bestByNetwork.first()
+        store.deleteRun(selected)
+        store.deleteRun(selected)
+        val reopened = SpeedTestHistoryStore(context)
+        assertEquals(listOf(before[0], before[1], before[3]), reopened.recentRuns.first())
+        assertEquals(bests, reopened.bestByNetwork.first())
+    }
+
+    @Test fun deletingALegacyRunKeepsUnknownFieldsAndDoesNotReencodeSurvivingSpeeds() = runBlocking {
+        val key = stringPreferencesKey("speed_test_recent_runs_json")
+        val legacy = """{"timestampMillis":1,"networkKey":"wifi","downloadMBps":10.48576,"uploadMBps":5.24288,"latencyMs":9,"jitterMs":1}"""
+        val other = legacy.replace("\"wifi\"", "\"mobile\",\"extra\":9")
+        context.dataStore.edit { it[key] = "[$legacy,$other]" }
+        store.deleteRun(store.recentRuns.first().first())
+        assertEquals("[$other]", context.dataStore.data.first()[key])
+        val remaining = store.recentRuns.first().single()
+        assertEquals(10.0, remaining.downloadMBps, 1e-10)
+        store.deleteRun(remaining)
+        assertTrue(SpeedTestHistoryStore(context).recentRuns.first().isEmpty())
     }
 
     @Test fun cancellationDoesNotSaveAnIncompleteTest() = runBlocking {
