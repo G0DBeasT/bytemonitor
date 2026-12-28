@@ -1,0 +1,5 @@
+• Fixes: Stopping a speed test between stages now prevents the next transfer from starting.
+• Performance: Home filters app names in the background as you type.
+• Performance: Usage charts and history restores do less work when processing large archives.
+• Performance: Circular widgets reuse matching images when the screen rotates.
+• Changes: Your saved usage history, backups and settings remain compatible.
